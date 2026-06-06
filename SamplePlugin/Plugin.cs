@@ -1,10 +1,14 @@
-﻿using Dalamud.Game.Command;
+using Dalamud.Game.Command;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using System.IO;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using SamplePlugin.Windows;
+using SamplePlugin.Models;
+using Dalamud.Game.ClientState.Party;
+using Dalamud.Game.Chat;
+using Dalamud.Game.Enums;
 
 namespace SamplePlugin;
 
@@ -15,16 +19,44 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static IPlayerState PlayerState { get; private set; } = null!;
+    [PluginService] internal static IPartyList PartyList { get; private set; } = null!;
+    [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
-    private const string CommandName = "/pmycommand";
+    private const string CommandName = "/metejack";
 
     public Configuration Configuration { get; init; }
 
     public readonly WindowSystem WindowSystem = new("SamplePlugin");
     private ConfigWindow ConfigWindow { get; init; }
     private MainWindow MainWindow { get; init; }
+
+    private void OnChatMessage(object sender, ChatMessageEventArgs e)
+    {
+        if (e.Type != XivChatType.Party && e.Type != XivChatType.PartyVerbose)
+            return;
+
+        var cards = BlackjackParser.ParseChatForCards(e.Message);
+        if (cards == null || cards.Count == 0)
+            return;
+
+        var playerId = new PlayerId((ulong)e.SenderId);
+        var engine = BlackjackGameEngine.Instance;
+        foreach (var card in cards)
+        {
+            engine.ProcessCardInput(playerId, card);
+        }
+
+}
+    private void OnCommand(string command, string args)
+    {
+        // In response to the slash command, toggle the display status of our main ui
+        MainWindow.Toggle();
+
+    }
+
+}
 
     public Plugin()
     {
@@ -41,8 +73,14 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "A useful message to display in /xlhelp"
-        });
+            HelpMessage = "A useful message to display in /xlhelp",
+        }
+    private void OnCommand(string command, string args)
+    {
+        // In response to the slash command, toggle the display status of our main ui
+        MainWindow.Toggle();
+);
+        ChatGui.ChatMessage += OnChatMessage;
 
         // Tell the UI system that we want our windows to be drawn through the window system
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
@@ -66,7 +104,7 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw -= WindowSystem.Draw;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
-        
+
         WindowSystem.RemoveAllWindows();
 
         ConfigWindow.Dispose();
@@ -75,12 +113,8 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CommandName);
     }
 
-    private void OnCommand(string command, string args)
-    {
-        // In response to the slash command, toggle the display status of our main ui
-        MainWindow.Toggle();
-    }
-    
+}
+
     public void ToggleConfigUi() => ConfigWindow.Toggle();
     public void ToggleMainUi() => MainWindow.Toggle();
 }

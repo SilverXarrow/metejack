@@ -12,5 +12,6 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Visible>false</Visible>
     </Content>
+    <PackageReference Include="Dalamud.NET.Sdk" Version="15.0.0" />
   </ItemGroup>
 </Project>
